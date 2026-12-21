@@ -5,10 +5,7 @@ This module makes Companion appear in [Bitfocus Buttons](https://bitfocus.io/but
 ### Setup
 
 1. In Buttons, open the settings and enable **Third-party surfaces**. Optionally also enable **Advertise third-party surfaces endpoint (mDNS)** so Companion can find it automatically.
-2. Add this connection in Companion and choose the Buttons install under **Buttons URL**. Discovered installs are listed, or you can type an address:
-   - `wss://buttons.example.com/third-party-surface/ws`
-   - `https://buttons.example.com` (the web UI address also works)
-   - `10.0.0.5:8080` (plain `ws://` is assumed)
+2. Add this connection in Companion and pick the Buttons install it discovered, or choose _Manual_ and enter its URL, e.g. `https://buttons.example.com`.
 3. Choose the grid size (columns and rows) and the size of the button images Buttons should render.
 4. In Buttons, adopt the new surface. The connection shows _Waiting to be adopted in Buttons_ until then.
 5. Drag the presets from **Surface buttons** onto your pages. Each preset shows one Buttons position and presses it.

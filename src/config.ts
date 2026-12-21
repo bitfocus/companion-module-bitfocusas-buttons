@@ -1,10 +1,11 @@
 import { hostname } from 'node:os'
 import type { DropdownChoice, SomeCompanionConfigField } from '@companion-module/base'
-import type { DiscoveredEndpoint } from './discovery.js'
 import { formatFingerprint, type UntrustedCertificate } from './tls.js'
 import { MAX_GRID_DIMENSION, MAX_TILE_SIZE, MIN_TILE_SIZE } from './protocol.js'
 
 export type ModuleConfig = {
+	/** `address:port` of an install picked from Companion's bonjour discovery, or null for a manual URL */
+	bonjourHost: string | null
 	url: string
 	label: string
 	gridCols: number
@@ -29,16 +30,9 @@ export function defaultLabel(): string {
 }
 
 export function GetConfigFields(
-	discovered: DiscoveredEndpoint[],
-	currentUrl: string,
 	trustedTlsFingerprint: string,
 	untrustedCertificate: UntrustedCertificate | null,
 ): SomeCompanionConfigField[] {
-	const choices: DropdownChoice[] = discovered.map((endpoint) => ({ id: endpoint.url, label: endpoint.label }))
-	if (currentUrl && !choices.some((choice) => choice.id === currentUrl)) {
-		choices.unshift({ id: currentUrl, label: currentUrl })
-	}
-
 	const tlsChoices: DropdownChoice[] = [{ id: '', label: 'None' }]
 	if (trustedTlsFingerprint) {
 		tlsChoices.push({ id: trustedTlsFingerprint, label: formatFingerprint(trustedTlsFingerprint) })
@@ -59,14 +53,19 @@ export function GetConfigFields(
 			value: 'Enable "Third-party surfaces" in the Buttons settings, then adopt this surface in Buttons.',
 		},
 		{
-			type: 'dropdown',
+			type: 'bonjour-device',
+			id: 'bonjourHost',
+			width: 12,
+			label: 'Buttons',
+		},
+		{
+			type: 'textinput',
 			id: 'url',
 			width: 12,
 			label: 'Buttons URL',
-			description: 'Pick a discovered install, or enter an address such as https://buttons.example.com',
-			choices,
+			description: 'e.g. https://buttons.example.com',
 			default: '',
-			allowCustom: true,
+			isVisibleExpression: '!$(options:bonjourHost)',
 		},
 		{
 			type: 'dropdown',

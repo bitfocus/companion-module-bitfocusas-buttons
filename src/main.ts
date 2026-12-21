@@ -7,7 +7,7 @@ import { UpdateActions, type ActionsSchema } from './actions.js'
 import { UpdateFeedbacks, type FeedbacksSchema, type SurfaceState } from './feedbacks.js'
 import { UpdatePresets } from './presets.js'
 import { ButtonsSurfaceClient, type ConnectionState } from './client.js'
-import { ButtonsDiscovery, normalizeButtonsUrl } from './discovery.js'
+import { normalizeButtonsUrl, urlForBonjourHost } from './url.js'
 import { generateDeviceIdentity, isIdentityValid } from './identity.js'
 import { isFingerprint, normalizeFingerprint, type UntrustedCertificate } from './tls.js'
 import {
@@ -37,6 +37,7 @@ function clampInt(value: unknown, min: number, max: number, fallback: number): n
 /** Fill in defaults and clamp values, so the rest of the module can trust the config */
 function sanitizeConfig(config: Partial<ModuleConfig>): ModuleConfig {
 	return {
+		bonjourHost: typeof config.bonjourHost === 'string' && config.bonjourHost ? config.bonjourHost : null,
 		url: typeof config.url === 'string' ? config.url : '',
 		label: typeof config.label === 'string' && config.label.trim() ? config.label.trim() : defaultLabel(),
 		gridCols: clampInt(config.gridCols, 1, MAX_GRID_DIMENSION, 8),
@@ -61,7 +62,8 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 	#secrets: ModuleSecrets = { devicePrivateKey: '' }
 
 	#client: ButtonsSurfaceClient | null = null
-	readonly #discovery = new ButtonsDiscovery((message) => this.log('debug', message))
+	/** Bumped on every (re)start, so a slow bonjour lookup cannot start a stale client */
+	#startGeneration = 0
 
 	#connectionState: ConnectionState = 'disconnected'
 	#surfaceStatus: SurfaceStatus | null = null
@@ -86,8 +88,6 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 		this.config = sanitizeConfig(config)
 		this.#secrets = { devicePrivateKey: secrets?.devicePrivateKey ?? '' }
 
-		this.#discovery.start()
-
 		this.updateActions()
 		this.updateFeedbacks()
 		this.updatePresets()
@@ -99,7 +99,7 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 
 	async destroy(): Promise<void> {
 		this.#stopClient()
-		this.#discovery.stop()
+		this.#startGeneration++
 	}
 
 	async configUpdated(config: ModuleConfig, secrets: ModuleSecrets | undefined): Promise<void> {
@@ -111,6 +111,7 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 
 		const needsReconnect =
 			identityChanged ||
+			previous.bonjourHost !== this.config.bonjourHost ||
 			previous.url !== this.config.url ||
 			previous.label !== this.config.label ||
 			previous.deviceUuid !== this.config.deviceUuid ||
@@ -134,12 +135,7 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 	}
 
 	getConfigFields(): SomeCompanionConfigField[] {
-		return GetConfigFields(
-			this.#discovery.endpoints,
-			this.config?.url ?? '',
-			this.config?.trustedTlsFingerprint ?? '',
-			this.#untrustedCertificate,
-		)
+		return GetConfigFields(this.config?.trustedTlsFingerprint ?? '', this.#untrustedCertificate)
 	}
 
 	updateActions(): void {
@@ -230,6 +226,19 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 		this.#stopClient()
 		this.#terminalReason = null
 		this.#lastCloseReason = null
+		const generation = ++this.#startGeneration
+
+		if (this.config.bonjourHost) {
+			this.updateStatus(InstanceStatus.Connecting)
+			urlForBonjourHost(this.config.bonjourHost)
+				.then((url) => {
+					if (generation !== this.#startGeneration) return
+					if (url) this.#startClient(url)
+					else this.updateStatus(InstanceStatus.BadConfig, 'Invalid discovered Buttons address')
+				})
+				.catch((e) => this.log('error', `Failed to resolve discovered Buttons: ${String(e)}`))
+			return
+		}
 
 		const url = normalizeButtonsUrl(this.config.url)
 		if (!url) {
@@ -237,6 +246,10 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 			this.#updateVariables()
 			return
 		}
+		this.#startClient(url)
+	}
+
+	#startClient(url: string): void {
 		if (
 			!this.config.deviceUuid ||
 			!isIdentityValid({ certificate: this.config.deviceCertificate, privateKey: this.#secrets.devicePrivateKey })

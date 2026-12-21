@@ -24,5 +24,11 @@
 	"legacyIds": [],
 	"manufacturer": "Bitfocus",
 	"products": ["Buttons"],
-	"keywords": ["surface", "buttons", "control panel"]
+	"keywords": ["surface", "buttons", "control panel"],
+	"bonjourQueries": {
+		"bonjourHost": {
+			"type": "btns-ws-surf",
+			"protocol": "tcp"
+		}
+	}
 }
