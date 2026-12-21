@@ -9,7 +9,7 @@ import { UpdatePresets } from './presets.js'
 import { ButtonsSurfaceClient, type ConnectionState } from './client.js'
 import { normalizeButtonsUrl, urlForBonjourHost } from './url.js'
 import { generateDeviceIdentity, isIdentityValid } from './identity.js'
-import { isFingerprint, normalizeFingerprint, type UntrustedCertificate } from './tls.js'
+import { TRUST_ANY_CERTIFICATE, isFingerprint, normalizeFingerprint, type UntrustedCertificate } from './tls.js'
 import {
 	MAX_GRID_DIMENSION,
 	MAX_TILE_SIZE,
@@ -51,9 +51,11 @@ function sanitizeConfig(config: Partial<ModuleConfig>): ModuleConfig {
 				? config.pinnedInstallationFingerprint.trim().toLowerCase()
 				: '',
 		trustedTlsFingerprint:
-			typeof config.trustedTlsFingerprint === 'string' && isFingerprint(config.trustedTlsFingerprint)
-				? normalizeFingerprint(config.trustedTlsFingerprint)
-				: '',
+			config.trustedTlsFingerprint === TRUST_ANY_CERTIFICATE
+				? TRUST_ANY_CERTIFICATE
+				: typeof config.trustedTlsFingerprint === 'string' && isFingerprint(config.trustedTlsFingerprint)
+					? normalizeFingerprint(config.trustedTlsFingerprint)
+					: '',
 	}
 }
 

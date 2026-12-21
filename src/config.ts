@@ -1,6 +1,6 @@
 import { hostname } from 'node:os'
 import type { DropdownChoice, SomeCompanionConfigField } from '@companion-module/base'
-import { formatFingerprint, type UntrustedCertificate } from './tls.js'
+import { TRUST_ANY_CERTIFICATE, formatFingerprint, type UntrustedCertificate } from './tls.js'
 import { MAX_GRID_DIMENSION, MAX_TILE_SIZE, MIN_TILE_SIZE } from './protocol.js'
 
 export type ModuleConfig = {
@@ -33,8 +33,11 @@ export function GetConfigFields(
 	trustedTlsFingerprint: string,
 	untrustedCertificate: UntrustedCertificate | null,
 ): SomeCompanionConfigField[] {
-	const tlsChoices: DropdownChoice[] = [{ id: '', label: 'None' }]
-	if (trustedTlsFingerprint) {
+	const tlsChoices: DropdownChoice[] = [
+		{ id: '', label: 'None' },
+		{ id: TRUST_ANY_CERTIFICATE, label: 'Accept any (insecure)' },
+	]
+	if (trustedTlsFingerprint && trustedTlsFingerprint !== TRUST_ANY_CERTIFICATE) {
 		tlsChoices.push({ id: trustedTlsFingerprint, label: formatFingerprint(trustedTlsFingerprint) })
 	}
 	if (untrustedCertificate && untrustedCertificate.fingerprint !== trustedTlsFingerprint) {

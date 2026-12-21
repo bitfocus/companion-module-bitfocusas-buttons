@@ -9,7 +9,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { WebSocketServer } from 'ws'
 import { ButtonsSurfaceClient } from '../client.js'
 import { certificateFingerprint, generateDeviceIdentity, type DeviceIdentity } from '../identity.js'
-import type { UntrustedCertificate } from '../tls.js'
+import { TRUST_ANY_CERTIFICATE, type UntrustedCertificate } from '../tls.js'
 
 let dir: string
 let device: DeviceIdentity
@@ -119,6 +119,13 @@ describe('TLS certificate trust', () => {
 	it('connects to a self-signed certificate once its fingerprint is approved', async () => {
 		const server = await startServer(selfSigned)
 		const client = createClient(server.url, certificateFingerprint(selfSigned.cert))
+		client.start()
+		await server.announced
+	})
+
+	it('accepts any certificate when explicitly told to', async () => {
+		const server = await startServer(selfSigned)
+		const client = createClient(server.url, TRUST_ANY_CERTIFICATE)
 		client.start()
 		await server.announced
 	})

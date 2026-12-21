@@ -2,6 +2,9 @@ import { connect as netConnect, isIP } from 'node:net'
 import { checkServerIdentity, connect as tlsConnect, type PeerCertificate } from 'node:tls'
 import type { buildConnector } from 'undici'
 
+/** Trust value that accepts any certificate, for users who explicitly opt out of verification */
+export const TRUST_ANY_CERTIFICATE = 'any'
+
 /** Normalise a SHA-256 fingerprint to 64 lowercase hex characters, accepting the colon separated form browsers show */
 export function normalizeFingerprint(value: string): string {
 	return value.replace(/[\s:]/g, '').toLowerCase()
@@ -88,7 +91,7 @@ export function createPinningConnector(
 			const caValid = socket.authorized && !identityError
 			const trusted = getTrustedFingerprint()
 
-			if (caValid || (trusted && trusted === fingerprint)) {
+			if (caValid || trusted === TRUST_ANY_CERTIFICATE || (trusted && trusted === fingerprint)) {
 				finish(null, socket)
 				return
 			}

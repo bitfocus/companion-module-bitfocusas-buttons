@@ -24,7 +24,7 @@ Change the columns and rows at any time; Buttons follows the change. Buttons sho
 
 ### TLS
 
-Certificates signed by a trusted CA just work. For a self-signed certificate (the Buttons default), the connection stops and offers the certificate under **Trusted TLS certificate**; check the fingerprint matches your Buttons, then select it.
+Certificates signed by a trusted CA just work. For a self-signed certificate (the Buttons default), the connection stops and offers the certificate under **Trusted TLS certificate**; check the fingerprint matches your Buttons, then select it. _Accept any (insecure)_ skips the check entirely.
 
 ### Actions
 
