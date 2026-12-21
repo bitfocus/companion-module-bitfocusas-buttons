@@ -1,29 +1,82 @@
+import type { SomeCompanionActionInputField } from '@companion-module/base'
 import type ModuleInstance from './main.js'
+import { MAX_GRID_DIMENSION } from './protocol.js'
+
+export type PressMode = 'press' | 'release' | 'tap'
 
 export type ActionsSchema = {
-	sample_action: {
+	press: {
 		options: {
-			num: number
+			row: number
+			column: number
+			mode: PressMode
 		}
+	}
+	reconnect: {
+		options: Record<string, never>
 	}
 }
 
+export const TILE_OPTIONS = [
+	{
+		type: 'number',
+		id: 'row',
+		label: 'Row (0 = top)',
+		default: 0,
+		min: 0,
+		max: MAX_GRID_DIMENSION - 1,
+	},
+	{
+		type: 'number',
+		id: 'column',
+		label: 'Column (0 = left)',
+		default: 0,
+		min: 0,
+		max: MAX_GRID_DIMENSION - 1,
+	},
+] as const satisfies SomeCompanionActionInputField<'row' | 'column'>[]
+
 export function UpdateActions(self: ModuleInstance): void {
 	self.setActionDefinitions({
-		sample_action: {
-			name: 'My First Action',
+		press: {
+			name: 'Press button on Buttons surface',
+			description:
+				'Send a press or release for a button on the Buttons surface. Use "Press" on button down and "Release" on button up.',
 			options: [
+				...TILE_OPTIONS,
 				{
-					id: 'num',
-					type: 'number',
-					label: 'Test',
-					default: 5,
-					min: 0,
-					max: 100,
+					type: 'dropdown',
+					id: 'mode',
+					label: 'Action',
+					default: 'press',
+					choices: [
+						{ id: 'press', label: 'Press' },
+						{ id: 'release', label: 'Release' },
+						{ id: 'tap', label: 'Press and release' },
+					],
 				},
 			],
 			callback: async (event) => {
-				console.log('Hello world!', event.options.num)
+				const { row, column, mode } = event.options
+				switch (mode) {
+					case 'press':
+						self.pressTile(row, column, true)
+						break
+					case 'release':
+						self.pressTile(row, column, false)
+						break
+					case 'tap':
+						if (self.pressTile(row, column, true)) self.pressTile(row, column, false)
+						break
+				}
+			},
+		},
+		reconnect: {
+			name: 'Reconnect to Buttons',
+			description: 'Restart the connection, including after it was stopped because another connection took over',
+			options: [],
+			callback: async () => {
+				self.restartClient()
 			},
 		},
 	})

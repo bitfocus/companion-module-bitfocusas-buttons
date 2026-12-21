@@ -1,11 +1,14 @@
-# companion-module-[replace with module name]
+# companion-module-bitfocus-buttons
 
-See [HELP.md](./companion/HELP.md) and [LICENSE](./LICENSE)
+Use [Bitfocus Companion](https://bitfocus.io/companion) as a third-party surface for [Bitfocus Buttons](https://bitfocus.io/buttons).
 
-## Getting started
+See [HELP.md](./companion/HELP.md) and [LICENSE](./LICENSE).
 
-Executing a `yarn` command should perform all necessary steps to develop the module, if it does not then follow the steps below.
+This is an independent implementation of the public Buttons third-party surface protocol (v1). It was written from the published protocol documentation and JSON schema. It does not use or derive from Buttons source code.
 
-The module can be built once with `yarn build`. This should be enough to get the module to be loadable by companion.
+## Development
 
-While developing the module, by using `yarn dev` the compiler will be run in watch mode to recompile the files on change.
+- `yarn` installs dependencies
+- `yarn build` builds once; `yarn dev` rebuilds on change
+- `yarn test` runs the unit tests. These include the golden vector from the protocol documentation and an end-to-end handshake against a mock server.
+- `yarn lint` lints the code
