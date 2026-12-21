@@ -11,13 +11,6 @@ export type FeedbacksSchema = {
 			column: number
 		}
 	}
-	tile_png64: {
-		type: 'advanced'
-		options: {
-			row: number
-			column: number
-		}
-	}
 	surface_state: {
 		type: 'boolean'
 		options: {
@@ -37,20 +30,6 @@ export function UpdateFeedbacks(self: ModuleInstance): void {
 			callback: (feedback) => {
 				const jpeg = self.getTileImage(feedback.id, feedback.options.row, feedback.options.column)
 				return jpeg ? `data:image/jpeg;base64,${jpeg}` : ''
-			},
-			unsubscribe: (feedback) => {
-				self.forgetTileFeedback(feedback.id)
-			},
-		},
-		tile_png64: {
-			type: 'advanced',
-			name: 'Buttons surface image (legacy buttons)',
-			description: 'Draws the image Buttons renders for this button as the button image',
-			options: [...TILE_OPTIONS],
-			affectedProperties: ['png64'],
-			callback: (feedback) => {
-				const jpeg = self.getTileImage(feedback.id, feedback.options.row, feedback.options.column)
-				return jpeg ? { png64: jpeg, pngalignment: 'center:center' } : {}
 			},
 			unsubscribe: (feedback) => {
 				self.forgetTileFeedback(feedback.id)

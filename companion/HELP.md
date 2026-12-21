@@ -34,7 +34,6 @@ Certificates signed by a trusted CA just work. For a self-signed certificate (th
 ### Feedbacks
 
 - **Buttons surface image**: a value feedback with the image for a position. Use it as a local variable driving an image element, as the presets do.
-- **Buttons surface image (legacy buttons)**: draws the image on a non-layered button.
 - **Buttons surface state**: whether the surface is ready, waiting for adoption, has lost its renderer, or is disconnected.
 
 ### Variables

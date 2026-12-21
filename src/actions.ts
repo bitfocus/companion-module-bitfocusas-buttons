@@ -21,7 +21,8 @@ export const TILE_OPTIONS = [
 	{
 		type: 'number',
 		id: 'row',
-		label: 'Row (0 = top)',
+		label: 'Row',
+		description: '0 is the top row',
 		default: 0,
 		min: 0,
 		max: MAX_GRID_DIMENSION - 1,
@@ -29,7 +30,8 @@ export const TILE_OPTIONS = [
 	{
 		type: 'number',
 		id: 'column',
-		label: 'Column (0 = left)',
+		label: 'Column',
+		description: '0 is the left column',
 		default: 0,
 		min: 0,
 		max: MAX_GRID_DIMENSION - 1,

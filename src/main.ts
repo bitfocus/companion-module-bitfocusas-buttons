@@ -302,7 +302,7 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 			this.#surfaceSettings = settings
 			const grid = this.activeGrid
 			if (grid.cols !== previousGrid.cols || grid.rows !== previousGrid.rows) {
-				this.checkFeedbacks('tile_image', 'tile_png64')
+				this.checkFeedbacks('tile_image')
 			}
 			if (
 				settings?.found &&
@@ -323,7 +323,7 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 		client.on('clearFrames', () => {
 			if (this.#frames.size === 0) return
 			this.#frames.clear()
-			this.checkFeedbacks('tile_image', 'tile_png64')
+			this.checkFeedbacks('tile_image')
 		})
 		client.on('pinned', (fingerprint) => {
 			this.config.pinnedInstallationFingerprint = fingerprint
@@ -356,7 +356,7 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 		this.#surfaceSettings = null
 		if (this.#frames.size > 0) {
 			this.#frames.clear()
-			this.checkFeedbacks('tile_image', 'tile_png64')
+			this.checkFeedbacks('tile_image')
 		}
 	}
 
