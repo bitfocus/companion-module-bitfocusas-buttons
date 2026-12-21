@@ -53,7 +53,8 @@ export function GetConfigFields(
 			id: 'info',
 			width: 12,
 			label: 'About',
-			value: 'Enable "Third-party surfaces" in the Buttons settings, then adopt this surface in Buttons.',
+			value:
+				'Requires a paid Bitfocus Buttons license; the free version does not support third-party surfaces. Enable "Third-party surfaces" in the Buttons settings, then adopt this surface in Buttons.',
 		},
 		{
 			type: 'bonjour-device',

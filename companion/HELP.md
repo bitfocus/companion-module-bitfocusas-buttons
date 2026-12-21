@@ -2,6 +2,8 @@
 
 This module makes Companion appear in [Bitfocus Buttons](https://bitfocus.io/buttons) as a third-party surface. Buttons renders an image for each button, and Companion shows those images on its own buttons. Pressing those buttons in Companion presses them in Buttons.
 
+**This requires a paid Bitfocus Buttons license.** Third-party surfaces are not available in the free version of Buttons.
+
 ### Setup
 
 1. In Buttons, open the settings and enable **Third-party surfaces**. Optionally also enable **Advertise third-party surfaces endpoint (mDNS)** so Companion can find it automatically.
