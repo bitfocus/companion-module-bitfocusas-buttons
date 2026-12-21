@@ -27,7 +27,7 @@ Change the columns and rows at any time; Buttons follows the change. Buttons sho
 
 ### TLS
 
-Buttons uses a self-signed certificate for HTTPS by default, so `wss://` connections do not verify the TLS certificate. TLS still encrypts the connection, and the Buttons installation is authenticated by the protocol's own challenge and the pinned fingerprint (see above).
+Certificates signed by a trusted CA just work. For a self-signed certificate (the Buttons default), the connection stops and offers the certificate under **Trusted TLS certificate**; check the fingerprint matches your Buttons, then select it.
 
 ### Actions
 

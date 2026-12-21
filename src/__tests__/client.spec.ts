@@ -125,6 +125,7 @@ async function setup(installationIdentity: DeviceIdentity, overrides: Partial<Su
 		url: mock.url,
 		identity: { uuid: '9f6b6f2e-8a24-4f1b-b1a2-1c9f0e9df3aa', ...device },
 		pinnedInstallationFingerprint: null,
+		trustedTlsFingerprint: null,
 		label: 'Test surface',
 		model: 'Companion',
 		vendor: 'Bitfocus',

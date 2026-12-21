@@ -1,6 +1,7 @@
 import { hostname } from 'node:os'
 import type { DropdownChoice, SomeCompanionConfigField } from '@companion-module/base'
 import type { DiscoveredEndpoint } from './discovery.js'
+import { formatFingerprint, type UntrustedCertificate } from './tls.js'
 import { MAX_GRID_DIMENSION, MAX_TILE_SIZE, MIN_TILE_SIZE } from './protocol.js'
 
 export type ModuleConfig = {
@@ -15,6 +16,8 @@ export type ModuleConfig = {
 	deviceCertificate: string
 	/** SHA-256 fingerprint of the Buttons installation certificate, pinned on first successful handshake */
 	pinnedInstallationFingerprint: string
+	/** SHA-256 fingerprint of a TLS certificate the user approved, for Buttons with a self-signed certificate */
+	trustedTlsFingerprint: string
 }
 
 export type ModuleSecrets = {
@@ -25,10 +28,26 @@ export function defaultLabel(): string {
 	return `Companion (${hostname()})`
 }
 
-export function GetConfigFields(discovered: DiscoveredEndpoint[], currentUrl: string): SomeCompanionConfigField[] {
+export function GetConfigFields(
+	discovered: DiscoveredEndpoint[],
+	currentUrl: string,
+	trustedTlsFingerprint: string,
+	untrustedCertificate: UntrustedCertificate | null,
+): SomeCompanionConfigField[] {
 	const choices: DropdownChoice[] = discovered.map((endpoint) => ({ id: endpoint.url, label: endpoint.label }))
 	if (currentUrl && !choices.some((choice) => choice.id === currentUrl)) {
 		choices.unshift({ id: currentUrl, label: currentUrl })
+	}
+
+	const tlsChoices: DropdownChoice[] = [{ id: '', label: 'None' }]
+	if (trustedTlsFingerprint) {
+		tlsChoices.push({ id: trustedTlsFingerprint, label: formatFingerprint(trustedTlsFingerprint) })
+	}
+	if (untrustedCertificate && untrustedCertificate.fingerprint !== trustedTlsFingerprint) {
+		tlsChoices.push({
+			id: untrustedCertificate.fingerprint,
+			label: `Trust ${formatFingerprint(untrustedCertificate.fingerprint)}`,
+		})
 	}
 
 	return [
@@ -37,20 +56,25 @@ export function GetConfigFields(discovered: DiscoveredEndpoint[], currentUrl: st
 			id: 'info',
 			width: 12,
 			label: 'About',
-			value:
-				'Makes this Companion appear in Bitfocus Buttons as a third-party surface. ' +
-				'Enable "Third-party surfaces" in the Buttons settings, then adopt this surface in Buttons once it has connected.',
+			value: 'Enable "Third-party surfaces" in the Buttons settings, then adopt this surface in Buttons.',
 		},
 		{
 			type: 'dropdown',
 			id: 'url',
 			width: 12,
 			label: 'Buttons URL',
-			description:
-				'Pick a Buttons install discovered on the network, or type its address, e.g. wss://buttons.example.com/third-party-surface/ws. ' +
-				'A web UI address like https://buttons.example.com also works.' +
-				(discovered.length === 0 ? ' (No installs discovered over mDNS yet)' : ''),
+			description: 'Pick a discovered install, or enter an address such as https://buttons.example.com',
 			choices,
+			default: '',
+			allowCustom: true,
+		},
+		{
+			type: 'dropdown',
+			id: 'trustedTlsFingerprint',
+			width: 12,
+			label: 'Trusted TLS certificate',
+			description: 'Only needed for a self-signed certificate',
+			choices: tlsChoices,
 			default: '',
 			allowCustom: true,
 		},
@@ -59,7 +83,6 @@ export function GetConfigFields(discovered: DiscoveredEndpoint[], currentUrl: st
 			id: 'label',
 			width: 12,
 			label: 'Surface name',
-			description: 'Shown in Buttons when adopting this surface',
 			default: defaultLabel(),
 		},
 		{
@@ -103,8 +126,7 @@ export function GetConfigFields(discovered: DiscoveredEndpoint[], currentUrl: st
 			id: 'deviceUuid',
 			width: 12,
 			label: 'Surface identity',
-			description:
-				'Generated automatically. Clear this to create a brand new identity; Buttons will then see this as a new surface that needs adopting.',
+			description: 'Clear to create a new identity (needs adopting again)',
 			default: '',
 		},
 		{
@@ -112,8 +134,7 @@ export function GetConfigFields(discovered: DiscoveredEndpoint[], currentUrl: st
 			id: 'pinnedInstallationFingerprint',
 			width: 12,
 			label: 'Trusted Buttons installation',
-			description:
-				'Fingerprint of the Buttons installation this surface trusts, saved on first connection. Clear this to trust a different (or reinstalled) Buttons.',
+			description: 'Clear to trust a different Buttons',
 			default: '',
 		},
 		{

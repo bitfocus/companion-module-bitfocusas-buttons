@@ -9,6 +9,7 @@ import { UpdatePresets } from './presets.js'
 import { ButtonsSurfaceClient, type ConnectionState } from './client.js'
 import { ButtonsDiscovery, normalizeButtonsUrl } from './discovery.js'
 import { generateDeviceIdentity, isIdentityValid } from './identity.js'
+import { isFingerprint, normalizeFingerprint, type UntrustedCertificate } from './tls.js'
 import {
 	MAX_GRID_DIMENSION,
 	MAX_TILE_SIZE,
@@ -48,6 +49,10 @@ function sanitizeConfig(config: Partial<ModuleConfig>): ModuleConfig {
 			typeof config.pinnedInstallationFingerprint === 'string'
 				? config.pinnedInstallationFingerprint.trim().toLowerCase()
 				: '',
+		trustedTlsFingerprint:
+			typeof config.trustedTlsFingerprint === 'string' && isFingerprint(config.trustedTlsFingerprint)
+				? normalizeFingerprint(config.trustedTlsFingerprint)
+				: '',
 	}
 }
 
@@ -63,6 +68,8 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 	#surfaceSettings: SurfaceSettings | null = null
 	#terminalReason: string | null = null
 	#lastCloseReason: string | null = null
+	/** The last TLS certificate Buttons presented that was not trusted, offered for approval in the config */
+	#untrustedCertificate: UntrustedCertificate | null = null
 
 	/** Latest JPEG (base64) per button index */
 	readonly #frames = new Map<number, string>()
@@ -107,7 +114,8 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 			previous.url !== this.config.url ||
 			previous.label !== this.config.label ||
 			previous.deviceUuid !== this.config.deviceUuid ||
-			previous.pinnedInstallationFingerprint !== this.config.pinnedInstallationFingerprint
+			previous.pinnedInstallationFingerprint !== this.config.pinnedInstallationFingerprint ||
+			previous.trustedTlsFingerprint !== this.config.trustedTlsFingerprint
 
 		const gridChanged = previous.gridCols !== this.config.gridCols || previous.gridRows !== this.config.gridRows
 		const tileSizeChanged =
@@ -126,7 +134,12 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 	}
 
 	getConfigFields(): SomeCompanionConfigField[] {
-		return GetConfigFields(this.#discovery.endpoints, this.config?.url ?? '')
+		return GetConfigFields(
+			this.#discovery.endpoints,
+			this.config?.url ?? '',
+			this.config?.trustedTlsFingerprint ?? '',
+			this.#untrustedCertificate,
+		)
 	}
 
 	updateActions(): void {
@@ -240,6 +253,7 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 				privateKey: this.#secrets.devicePrivateKey,
 			},
 			pinnedInstallationFingerprint: this.config.pinnedInstallationFingerprint || null,
+			trustedTlsFingerprint: this.config.trustedTlsFingerprint || null,
 			label: this.config.label,
 			model: 'Companion',
 			vendor: 'Bitfocus',
@@ -256,7 +270,10 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 		client.on('log', (level, message) => this.log(level, message))
 		client.on('connectionState', (state) => {
 			this.#connectionState = state
-			if (state === 'connected') this.#lastCloseReason = null
+			if (state === 'connected') {
+				this.#lastCloseReason = null
+				this.#untrustedCertificate = null
+			}
 			this.#refreshStatus()
 		})
 		client.on('closed', (_code, reason) => {
@@ -299,6 +316,9 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 			this.config.pinnedInstallationFingerprint = fingerprint
 			this.saveConfig(this.config, this.#secrets)
 			this.#updateVariables()
+		})
+		client.on('untrustedCertificate', (certificate) => {
+			this.#untrustedCertificate = certificate
 		})
 		client.on('terminal', (reason) => {
 			this.#terminalReason = reason
@@ -371,7 +391,8 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 
 	#refreshStatus(): void {
 		if (this.#terminalReason) {
-			this.updateStatus(InstanceStatus.ConnectionFailure, this.#terminalReason)
+			const hint = this.#untrustedCertificate ? '. Trust it in the connection settings' : ''
+			this.updateStatus(InstanceStatus.ConnectionFailure, this.#terminalReason + hint)
 		} else {
 			switch (this.#connectionState) {
 				case 'disconnected':

@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events'
 import { randomUUID } from 'node:crypto'
 import { Agent } from 'undici'
 import { diagnoseConnectionFailure } from './diagnose.js'
+import { createPinningConnector, formatFingerprint, type UntrustedCertificate } from './tls.js'
 import {
 	DEFAULT_WS_PATH,
 	PROTOCOL_VERSION,
@@ -39,6 +40,10 @@ export interface SurfaceClientOptions {
 	url: string
 	identity: DeviceIdentity & { uuid: string }
 	pinnedInstallationFingerprint: string | null
+	/** SHA-256 fingerprint of a TLS certificate the user approved, for Buttons installs without a CA-signed certificate */
+	trustedTlsFingerprint: string | null
+	/** Additional CA certificates to trust. Not exposed in the config; used by tests */
+	extraCa?: string[]
 	label: string
 	model: string
 	vendor: string
@@ -61,6 +66,8 @@ export interface SurfaceClientEvents {
 	clearFrames: []
 	/** A Buttons installation was trusted for the first time and should be persisted */
 	pinned: [fingerprint: string]
+	/** Buttons presented a TLS certificate that is neither CA-valid nor approved. The client stops until reconfigured */
+	untrustedCertificate: [certificate: UntrustedCertificate]
 	/** The client has stopped and will not reconnect by itself */
 	terminal: [reason: string]
 	log: [level: 'debug' | 'info' | 'warn' | 'error', message: string]
@@ -83,11 +90,12 @@ export class ButtonsSurfaceClient extends EventEmitter<SurfaceClientEvents> {
 
 	#socket: WebSocket | null = null
 	/**
-	 * Buttons ships with a self-signed placeholder TLS certificate (issued for localhost), so wss:// would never pass
-	 * normal verification. TLS here only provides encryption: Buttons is authenticated by the protocol's mutual
-	 * challenge and the pinned installation fingerprint, as the protocol documentation describes.
+	 * TLS certificates must pass normal verification or match the fingerprint the user approved. The protocol's
+	 * mutual challenge is not bound to the TLS channel, so without this a man-in-the-middle could relay the
+	 * handshake and then read frames and inject presses.
 	 */
-	readonly #dispatcher = new Agent({ connect: { rejectUnauthorized: false } })
+	readonly #dispatcher: Agent
+	#untrustedCertificate: UntrustedCertificate | null = null
 	/** Aborting this detaches every listener on the current socket */
 	#socketListeners: AbortController | null = null
 	#connectionState: ConnectionState = 'disconnected'
@@ -107,6 +115,15 @@ export class ButtonsSurfaceClient extends EventEmitter<SurfaceClientEvents> {
 	constructor(options: SurfaceClientOptions) {
 		super()
 		this.#options = { ...options }
+		this.#dispatcher = new Agent({
+			connect: createPinningConnector(
+				() => this.#options.trustedTlsFingerprint,
+				(certificate) => {
+					this.#untrustedCertificate = certificate
+				},
+				this.#options.extraCa,
+			),
+		})
 	}
 
 	get connectionState(): ConnectionState {
@@ -191,6 +208,7 @@ export class ButtonsSurfaceClient extends EventEmitter<SurfaceClientEvents> {
 		const listeners = new AbortController()
 		const signal = listeners.signal
 		let opened = false
+		this.#untrustedCertificate = null
 		this.#socket = socket
 		this.#socketListeners = listeners
 
@@ -250,6 +268,19 @@ export class ButtonsSurfaceClient extends EventEmitter<SurfaceClientEvents> {
 				this.#socketListeners = null
 				this.#resetSession()
 				this.#setConnectionState('disconnected')
+
+				const untrusted = this.#untrustedCertificate
+				if (untrusted) {
+					// Retrying cannot help until the user has looked at the certificate and approved it
+					this.#log(
+						'error',
+						`Untrusted TLS certificate (${untrusted.reason}): ${formatFingerprint(untrusted.fingerprint)}`,
+					)
+					this.emit('untrustedCertificate', untrusted)
+					this.#stopWithReason(`Untrusted TLS certificate (${untrusted.reason})`)
+					return
+				}
+
 				this.#scheduleReconnect()
 
 				if (reason) {
