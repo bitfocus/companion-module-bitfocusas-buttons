@@ -27,7 +27,7 @@ Change the columns and rows at any time; Buttons follows the change. Buttons sho
 
 ### TLS
 
-`wss://` URLs are verified against the system's trusted certificates. For a Buttons with a self-signed HTTPS certificate, either trust its CA on the Companion machine or use `ws://`. The Buttons installation identity is checked and pinned separately either way.
+Buttons uses a self-signed certificate for HTTPS by default, so `wss://` connections do not verify the TLS certificate. TLS still encrypts the connection, and the Buttons installation is authenticated by the protocol's own challenge and the pinned fingerprint (see above).
 
 ### Actions
 

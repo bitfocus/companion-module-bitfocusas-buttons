@@ -882,6 +882,7 @@ __metadata:
     rimraf: "npm:^6.1.5"
     typescript: "npm:~6.0.3"
     typescript-eslint: "npm:^8.76.0"
+    undici: "npm:^8.14.1"
     vite: "npm:^8.4.4"
     vitest: "npm:^5.1.2"
     ws: "npm:^8.23.4"
@@ -2292,7 +2293,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"undici@npm:^8.4.1":
+"undici@npm:^8.14.1, undici@npm:^8.4.1":
   version: 8.14.1
   resolution: "undici@npm:8.14.1"
   checksum: 10c0/ce604ad22d8387b49a97d4e264f7ced1ec8468129baed6da7a9787ee5c90738726d6f14cfc70b983e23c4911df9c6b2f5b4a321ee85520598c0f755e01692d76

@@ -375,10 +375,15 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 		} else {
 			switch (this.#connectionState) {
 				case 'disconnected':
-					this.updateStatus(InstanceStatus.Disconnected, this.#lastCloseReason)
-					break
 				case 'connecting':
-					this.updateStatus(InstanceStatus.Connecting, this.#lastCloseReason)
+					// While retrying, keep showing why the last attempt failed rather than flickering between states
+					if (this.#lastCloseReason) {
+						this.updateStatus(InstanceStatus.ConnectionFailure, this.#lastCloseReason)
+					} else {
+						this.updateStatus(
+							this.#connectionState === 'connecting' ? InstanceStatus.Connecting : InstanceStatus.Disconnected,
+						)
+					}
 					break
 				case 'authenticating':
 					this.updateStatus(InstanceStatus.Connecting, 'Authenticating')

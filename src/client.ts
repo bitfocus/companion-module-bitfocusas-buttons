@@ -1,6 +1,9 @@
 import { EventEmitter } from 'node:events'
 import { randomUUID } from 'node:crypto'
+import { Agent } from 'undici'
+import { diagnoseConnectionFailure } from './diagnose.js'
 import {
+	DEFAULT_WS_PATH,
 	PROTOCOL_VERSION,
 	parseServerMessage,
 	type AnnounceData,
@@ -79,6 +82,12 @@ export class ButtonsSurfaceClient extends EventEmitter<SurfaceClientEvents> {
 	#running = false
 
 	#socket: WebSocket | null = null
+	/**
+	 * Buttons ships with a self-signed placeholder TLS certificate (issued for localhost), so wss:// would never pass
+	 * normal verification. TLS here only provides encryption: Buttons is authenticated by the protocol's mutual
+	 * challenge and the pinned installation fingerprint, as the protocol documentation describes.
+	 */
+	readonly #dispatcher = new Agent({ connect: { rejectUnauthorized: false } })
 	/** Aborting this detaches every listener on the current socket */
 	#socketListeners: AbortController | null = null
 	#connectionState: ConnectionState = 'disconnected'
@@ -87,6 +96,8 @@ export class ButtonsSurfaceClient extends EventEmitter<SurfaceClientEvents> {
 	#authenticated = false
 	#pendingChallenge: PendingChallenge | null = null
 	#lastPongAt = 0
+	/** Last connection failure reported, so a retry loop with the same cause does not flood the log */
+	#lastFailure: string | null = null
 
 	#connectTimer: NodeJS.Timeout | null = null
 	#helloTimer: NodeJS.Timeout | null = null
@@ -129,6 +140,7 @@ export class ButtonsSurfaceClient extends EventEmitter<SurfaceClientEvents> {
 		}
 		this.#teardown('client stopped')
 		this.#setConnectionState('disconnected')
+		this.#dispatcher.close().catch(() => {})
 	}
 
 	buttonPress(index: number, pressed: boolean): boolean {
@@ -169,7 +181,7 @@ export class ButtonsSurfaceClient extends EventEmitter<SurfaceClientEvents> {
 
 		let socket: WebSocket
 		try {
-			socket = new WebSocket(this.#options.url)
+			socket = new WebSocket(this.#options.url, { dispatcher: this.#dispatcher })
 		} catch (e) {
 			this.#log('error', `Invalid websocket URL ${this.#options.url}: ${e instanceof Error ? e.message : String(e)}`)
 			this.#stopWithReason(`Invalid URL: ${this.#options.url}`)
@@ -178,6 +190,7 @@ export class ButtonsSurfaceClient extends EventEmitter<SurfaceClientEvents> {
 		socket.binaryType = 'arraybuffer'
 		const listeners = new AbortController()
 		const signal = listeners.signal
+		let opened = false
 		this.#socket = socket
 		this.#socketListeners = listeners
 
@@ -185,13 +198,15 @@ export class ButtonsSurfaceClient extends EventEmitter<SurfaceClientEvents> {
 		this.#connectTimer = setTimeout(() => {
 			this.#connectTimer = null
 			if (this.#socket !== socket || socket.readyState === WebSocket.OPEN) return
-			this.#log('warn', `No connection within ${CONNECT_TIMEOUT_MS}ms`)
 			this.#dropAndReconnect()
+			this.#reportFailure(`No response from Buttons within ${CONNECT_TIMEOUT_MS / 1000}s`)
 		}, CONNECT_TIMEOUT_MS)
 
 		socket.addEventListener(
 			'open',
 			() => {
+				opened = true
+				this.#lastFailure = null
 				this.#clearTimer('connect')
 				this.#setConnectionState('authenticating')
 				this.#helloTimer = setTimeout(() => {
@@ -229,17 +244,32 @@ export class ButtonsSurfaceClient extends EventEmitter<SurfaceClientEvents> {
 			'close',
 			(event) => {
 				const { code, reason } = event
+				const helloReceived = this.#announced
 				listeners.abort()
 				this.#socket = null
 				this.#socketListeners = null
 				this.#resetSession()
 				this.#setConnectionState('disconnected')
-				this.#log(
-					code === 1000 || code === 1012 ? 'info' : 'warn',
-					`Connection closed (${code}${reason ? `: ${reason}` : ''})`,
-				)
-				this.emit('closed', code, reason)
 				this.#scheduleReconnect()
+
+				if (reason) {
+					// Buttons explains its refusals, e.g. when third-party surfaces are disabled
+					this.#reportFailure(reason, code)
+				} else if (!opened) {
+					// The websocket API gives no detail for a failed connect, so work out what went wrong
+					const url = this.#options.url
+					diagnoseConnectionFailure(url)
+						.then((diagnosis) => this.#reportFailure(diagnosis, code))
+						.catch(() => this.#reportFailure('Unable to connect to Buttons', code))
+				} else if (!helloReceived) {
+					// Buttons upgrades any path, then closes connections that are not on the surface endpoint
+					this.#reportFailure(
+						`Buttons closed the connection without a hello; check the path (expected ${DEFAULT_WS_PATH})`,
+						code,
+					)
+				} else {
+					this.#reportFailure(code === 1006 ? 'Connection to Buttons lost' : `Connection closed (${code})`, code)
+				}
 			},
 			{ signal },
 		)
@@ -536,6 +566,14 @@ export class ButtonsSurfaceClient extends EventEmitter<SurfaceClientEvents> {
 				this.#reconnectTimer = null
 				break
 		}
+	}
+
+	#reportFailure(reason: string, code?: number): void {
+		if (!this.#running) return
+		const level = code === 1000 || code === 1012 ? 'info' : 'warn'
+		this.#log(reason === this.#lastFailure ? 'debug' : level, reason)
+		this.#lastFailure = reason
+		this.emit('closed', code ?? 1006, reason)
 	}
 
 	#setConnectionState(state: ConnectionState): void {
