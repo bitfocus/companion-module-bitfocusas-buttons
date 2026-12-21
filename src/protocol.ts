@@ -14,8 +14,6 @@ export const MAX_GRID_DIMENSION = 64
 export const MIN_TILE_SIZE = 8
 export const MAX_TILE_SIZE = 1024
 
-export const MDNS_SERVICE_TYPE = 'btns-ws-surf'
-
 export type SurfaceStatus = 'unadopted' | 'adopted' | 'ready' | 'broken' | 'unbroken' | 'overtaken' | 'rejected'
 
 const SURFACE_STATUSES: ReadonlySet<string> = new Set<SurfaceStatus>([

@@ -184,10 +184,6 @@ export class ButtonsSurfaceClient extends EventEmitter<SurfaceClientEvents> {
 		}
 	}
 
-	setPinnedInstallationFingerprint(fingerprint: string | null): void {
-		this.#options.pinnedInstallationFingerprint = fingerprint
-	}
-
 	// ---- Connection lifecycle ------------------------------------------------
 
 	#open(): void {
