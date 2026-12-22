@@ -1,4 +1,4 @@
-# companion-module-bitfocus-buttons
+# companion-module-bitfocusas-buttons
 
 Use [Bitfocus Companion](https://bitfocus.io/companion) as a third-party surface for [Bitfocus Buttons](https://bitfocus.io/buttons).
 

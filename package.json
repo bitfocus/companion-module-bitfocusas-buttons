@@ -1,5 +1,5 @@
 {
-	"name": "bitfocus-buttons",
+	"name": "bitfocusas-buttons",
 	"version": "0.1.0",
 	"main": "dist/main.js",
 	"type": "module",
@@ -17,7 +17,7 @@
 	"license": "MIT",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/bitfocus/companion-module-bitfocus-buttons.git"
+		"url": "git+https://github.com/bitfocus/companion-module-bitfocusas-buttons.git"
 	},
 	"engines": {
 		"node": "^26",

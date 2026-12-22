@@ -1,14 +1,14 @@
 {
 	"$schema": "../node_modules/@companion-module/base/assets/manifest.schema.json",
 	"type": "connection",
-	"id": "bitfocus-buttons",
+	"id": "bitfocusas-buttons",
 	"name": "Bitfocus Buttons",
 	"shortname": "buttons",
 	"description": "Use Companion as a third-party surface for Bitfocus Buttons",
 	"version": "0.0.0",
 	"license": "MIT",
-	"repository": "git+https://github.com/bitfocus/companion-module-bitfocus-buttons.git",
-	"bugs": "https://github.com/bitfocus/companion-module-bitfocus-buttons/issues",
+	"repository": "git+https://github.com/bitfocus/companion-module-bitfocusas-buttons.git",
+	"bugs": "https://github.com/bitfocus/companion-module-bitfocusas-buttons/issues",
 	"maintainers": [
 		{
 			"name": "Julian Waller",
